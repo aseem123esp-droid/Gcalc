@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gcalc - GST Calculator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 360px;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #2d3436;
+    }
+    label {
+      font-size: 14px;
+      margin-top: 10px;
+      display: block;
+      color: #333;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      background: #0984e3;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    button:hover {
+      background: #74b9ff;
+    }
+    .result, .history {
+      background: #f1f2f6;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 15px;
+      font-size: 15px;
+      color: #2d3436;
+    }
+    .history {
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .copy-btn {
+      background: #00b894;
+      margin-top: 5px;
+    }
+    .copy-btn:hover {
+      background: #55efc4;
+    }
+    .clear-btn {
+      background: #d63031;
+      margin-top: 5px;
+    }
+    .clear-btn:hover {
+      background: #ff7675;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 15px;
+      font-size: 13px;
+      color: #636e72;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Gcalc - GST Calculator</h2>
+    
+    <label for="amount">Enter Amount</label>
+    <input type="number" id="amount" placeholder="Enter amount">
+    
+    <label for="gst">Select GST Rate</label>
+    <select id="gst">
+      <option value="5">5%</option>
+      <option value="12">12%</option>
+      <option value="18" selected>18%</option>
+      <option value="28">28%</option>
+    </select>
+    
+    <label for="type">Calculation Type</label>
+    <select id="type">
+      <option value="add">Add GST</option>
+      <option value="remove">Remove GST</option>
+    </select>
+    
+    <label for="supply">Supply Type</label>
+    <select id="supply">
+      <option value="intra">Intra-State (CGST+SGST)</option>
+      <option value="inter">Inter-State (IGST)</option>
+    </select>
+    
+    <button onclick="calculateGST()">Calculate</button>
+    <button onclick="downloadInvoice()">Download Invoice (PDF)</button>
+    
+    <div id="output" class="result" style="display: none;"></div>
+    
+    <button class="copy-btn" onclick="copyResult()" style="display:none;" id="copyBtn">Copy Result</button>
+    
+    <h3>History</h3>
+    <div id="history" class="history"></div>
+    <button class="clear-btn" onclick="clearHistory()">Clear History</button>
+
+    <div class="footer">Made by ASEEMsoftwares</div>
+  </div>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    let historyLog = [];
+
+    function calculateGST() {
+      let amount = parseFloat(document.getElementById("amount").value);
+      let rate = parseFloat(document.getElementById("gst").value);
+      let type = document.getElementById("type").value;
+      let supply = document.getElementById("supply").value;
+      let output = document.getElementById("output");
+      let copyBtn = document.getElementById("copyBtn");
+
+      if (isNaN(amount) || amount <= 0) {
+        output.style.display = "block";
+        output.innerHTML = "Please enter a valid amount.";
+        copyBtn.style.display = "none";
+        return;
+      }
+
+      let gstAmount, total, cgst, sgst, igst;
+      let resultText = "";
+
+      if (type === "add") {
+        gstAmount = (amount * rate) / 100;
+        total = amount + gstAmount;
+        if (supply === "intra") {
+          cgst = sgst = gstAmount / 2;
+          resultText = `
+            Original Amount: ₹${amount.toFixed(2)}\n
+            GST @${rate}%: ₹${gstAmount.toFixed(2)}\n
+            ➝ CGST: ₹${cgst.toFixed(2)} | SGST: ₹${sgst.toFixed(2)}\n
+            Total Amount: ₹${total.toFixed(2)}
+          `;
+        } else {
+          igst = gstAmount;
+          resultText = `
+            Original Amount: ₹${amount.toFixed(2)}\n
+            IGST @${rate}%: ₹${igst.toFixed(2)}\n
+            Total Amount: ₹${total.toFixed(2)}
+          `;
+        }
+      } else {
+        total = amount / (1 + rate / 100);
+        gstAmount = amount - total;
+        if (supply === "intra") {
+          cgst = sgst = gstAmount / 2;
+          resultText = `
+            Total Amount (with GST): ₹${amount.toFixed(2)}\n
+            Base Price: ₹${total.toFixed(2)}\n
+            GST @${rate}%: ₹${gstAmount.toFixed(2)}\n
+            ➝ CGST: ₹${cgst.toFixed(2)} | SGST: ₹${sgst.toFixed(2)}
+          `;
+        } else {
+          igst = gstAmount;
+          resultText = `
+            Total Amount (with GST): ₹${amount.toFixed(2)}\n
+            Base Price: ₹${total.toFixed(2)}\n
+            IGST @${rate}%: ₹${igst.toFixed(2)}
+          `;
+        }
+      }
+
+      output.innerHTML = resultText.replace(/\n/g, "<br>");
+      output.style.display = "block";
+      copyBtn.style.display = "block";
+
+      historyLog.unshift(resultText);
+      if (historyLog.length > 5) historyLog.pop();
+      document.getElementById("history").innerHTML = historyLog.map(r => `<div>• ${r.replace(/\n/g, "<br>")}</div><hr>`).join("");
+    }
+
+    function copyResult() {
+      let text = document.getElementById("output").innerText;
+      navigator.clipboard.writeText(text);
+      alert("Result copied to clipboard.");
+    }
+
+    function downloadInvoice() {
+      if (document.getElementById("output").style.display === "none") {
+        alert("Please calculate first.");
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text("GST Invoice - Gcalc", 20, 20);
+      doc.setFontSize(12);
+      let lines = document.getElementById("output").innerText.split("\n");
+      let y = 40;
+      lines.forEach(line => {
+        doc.text(line.trim(), 20, y);
+        y += 10;
+      });
+      doc.save("Gcalc_Invoice.pdf");
+    }
+
+    function clearHistory() {
+      historyLog = [];
+      document.getElementById("history").innerHTML = "";
+      alert("History cleared.");
+    }
+  </script>
+</body>
+</html>
